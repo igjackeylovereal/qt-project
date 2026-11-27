@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<RCC>
+ <qresource prefix="/theme">
+  <file alias="blue.qss">theme/blue.qss</file>
+  <file alias="icons/users.svg">theme/icons/users.svg</file>
+  <file alias="icons/folder.svg">theme/icons/folder.svg</file>
+  <file alias="icons/plus.svg">theme/icons/plus.svg</file>
+  <file alias="icons/refresh.svg">theme/icons/refresh.svg</file>
+  <file alias="icons/chat.svg">theme/icons/chat.svg</file>
+  <file alias="icons/back.svg">theme/icons/back.svg</file>
+  <file alias="icons/upload.svg">theme/icons/upload.svg</file>
+ </qresource>
+</RCC>

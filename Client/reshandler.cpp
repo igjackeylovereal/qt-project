@@ -5,6 +5,7 @@
 #include <QDebug>
 #include <QMessageBox>
 #include "chat.h"
+#include "file.h"
 
 ResHandler::ResHandler() {}
 
@@ -24,6 +25,8 @@ void ResHandler::Login() {
   memcpy(&ret, pdu_->data, sizeof(bool));
   qDebug() << "login ret" << ret;
   if (ret) {
+    Client::GetInstance().logged_in_ = true;
+    Index::GetInstance().GetFile()->ConfigureUser();
     Index::GetInstance().show();
     Client::GetInstance().hide();
   } else {

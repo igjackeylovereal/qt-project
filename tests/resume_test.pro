@@ -1,0 +1,9 @@
+QT += core concurrent
+QT -= gui
+CONFIG += console c++11
+CONFIG -= app_bundle
+TEMPLATE = app
+TARGET = resume_test
+INCLUDEPATH += ../Server
+SOURCES += resume_test.cpp ../Server/fastupload.cpp ../Server/uploadcheckpoint.cpp
+HEADERS += ../Server/fastupload.h ../Server/uploadcheckpoint.h

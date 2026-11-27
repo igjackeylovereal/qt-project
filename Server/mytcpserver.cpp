@@ -8,14 +8,14 @@ MyTcpServer& MyTcpServer::GetInstance() {
   return instance;
 }
 
-// 实现：为每个新连接创建 MyTcpSocket、绑定句柄、加入在线列表，最后投递到线程池中运行。
+// Socket 留在事件循环线程；耗时文件操作由 DispatchUpload 投递工作线程。
 void MyTcpServer::incomingConnection(qintptr handle) {
   qDebug() << "新客户端连接";
   MyTcpSocket* tcp_socket = new MyTcpSocket;              // 为本次连接创建 socket 封装对象。
   tcp_socket->setSocketDescriptor(handle);                 // 绑定操作系统分配的连接句柄。
   tcp_socket_list_.append(tcp_socket);                    // 加入在线列表，供后续转发时按用户名查找。
-  ClientTask* task = new ClientTask(tcp_socket);           // 包装为 QRunnable，交由线程池调度。
-  thread_pool_.start(task);                                // 线程池启动任务，socket 开始监听数据。
+  connect(tcp_socket, &QTcpSocket::readyRead, tcp_socket, &MyTcpSocket::RecvMsg);
+  connect(tcp_socket, &QTcpSocket::disconnected, tcp_socket, &MyTcpSocket::ClientOffline);
 }
 
 // 实现：先移除列表元素，再调用 deleteLater 让 Qt 在事件循环安全时机释放对象。

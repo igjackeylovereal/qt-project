@@ -15,9 +15,22 @@
 
 ## 项目简介
 
-本项目从零实现了一个类 QQ 的局域网即时通讯系统，采用 C/S 架构，包含完整的**注册登录、好友管理、私聊、在线用户列表和文件传输**功能。自定义二进制应用层协议解决 TCP 粘包/拆包问题，服务端使用线程池处理多客户端并发连接。
+### 当前版本：秒传与断点续传（2026-11-04）
 
-**技术栈**：C++11、Qt Network、MySQL、QThreadPool
+在秒传上新增持久检查点、顺序偏移续传、暂停/恢复/取消与重新登录后的任务恢复。保持原账号数据库表结构；Prepare协议升级到version=2，客户端与服务端必须同时重新构建。
+
+- 秒传：后台计算 SHA-256，服务端核验本账号已完成内容，使用硬链接复用文件；命中时不发送文件主体。
+- 分片上传：按顺序发送，每片最多 256 KiB；服务端写入、flush 并提交检查点后才确认进度。
+- 断点续传：使用任务 ID 和磁盘检查点，重新登录后可恢复上传；恢复前重新检查源文件，完成后校验整文件大小与摘要。
+- 任务控制：显示进度、速度和状态，支持暂停、恢复、取消。
+- 构建：`build-fast-upload.ps1`；四组测试：`test-upload.ps1`。
+- 运行新构建时保持原服务端工作目录，避免相对文件根变化。当前使用单服务端和支持同卷硬链接的本地文件系统。
+
+2026-11-27 推送前验证：客户端和服务端 Debug 构建通过；秒传核心 25 项、续传核心 33 项、秒传 TCP 7 个场景、续传 TCP 17 项检查通过。TCP 测试使用测试身份注入，真实数据库登录、聊天及全部文件管理回归未验证；跨机器弱网、磁盘满、断电和超 4 GiB 文件也未验证。
+
+本项目采用 C/S 架构，提供**注册登录、好友管理、私聊、在线用户列表和文件传输**功能。自定义二进制应用层协议处理 TCP 粘包/拆包；socket 在事件循环线程中收发，耗时上传文件操作通过 QtConcurrent 投递到工作线程。
+
+**技术栈**：C++11、Qt Widgets、Qt Network、QtConcurrent、MySQL/MariaDB
 
 ---
 
@@ -142,7 +155,7 @@ struct PDU {
 | 在线用户 | `onlineuser.h/.cpp` | 在线用户列表、双击添加好友 |
 | 即时聊天 | `chat.h/.cpp` | 私聊窗口、消息收发 |
 | 文件管理 | `file.h/.cpp` | 目录浏览、文件操作、上传 |
-| 上传辅助 | `uploader.h/.cpp` | 异步分片发送 |
+| 上传控制 | `uploader.h/.cpp` | 后台哈希、顺序分片、确认进度、任务恢复与控制 |
 
 ### 消息收发流程
 
@@ -173,18 +186,19 @@ ResHandler            → 取结果 → 更新 UI
 | 连接会话 | `mytcpsocket.h/.cpp` | 每连接收发、拆包、业务分派 |
 | 业务处理 | `msghandler.h/.cpp` | 注册、登录、好友、聊天、文件请求处理 |
 | 数据库 | `operatedb.h/.cpp` | MySQL 增删改查 |
-| 任务调度 | `clienttask.h/.cpp` | QRunnable + QThreadPool 并发 |
+| 上传服务 | `fastupload.h/.cpp` | 秒传、分片校验、完成发布与取消 |
+| 上传检查点 | `uploadcheckpoint.h/.cpp` | 磁盘任务元数据、单写入者锁与恢复 |
 
 ### 请求处理流程
 
 ```
-incomingConnection()  → new MyTcpSocket → 加入在线列表 → 丢进线程池
+incomingConnection()  → new MyTcpSocket → 加入在线列表 → 绑定事件循环信号
         ↓
 recvMsg()             → readAll → buffer → while 拆包
         ↓
 handleMsg()           → switch(uiType) → MsgHandler::xxx()
         ↓
-业务处理              → 查 MySQL / 操作文件系统
+业务处理              → 查 MySQL / 操作文件系统；耗时上传操作投递工作线程
         ↓
 构造 RESPOND PDU      → sendMsg 回复 / resend 转发
 ```

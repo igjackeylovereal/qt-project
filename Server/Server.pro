@@ -1,4 +1,4 @@
-QT       += core gui network sql
+QT       += concurrent core gui network sql
 
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
@@ -41,3 +41,9 @@ else: unix:!android: target.path = /opt/$${TARGET}/bin
 
 RESOURCES += \
     config.qrc
+
+SOURCES += fastupload.cpp
+HEADERS += fastupload.h
+
+SOURCES += uploadcheckpoint.cpp
+HEADERS += uploadcheckpoint.h

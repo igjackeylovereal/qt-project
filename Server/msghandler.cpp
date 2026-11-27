@@ -11,16 +11,15 @@ MsgHandler::MsgHandler() {
 }
 
 Pdu *MsgHandler::Regist() {
-  char ca_name[32] = {'\0'};
+  char ca_name[33] = {'\0'};
   memcpy(ca_name, pdu_->data, 32);
-  char ca_pwd[32] = {'\0'};
+  char ca_pwd[33] = {'\0'};
   memcpy(ca_pwd, pdu_->data+32, 32);
-  qDebug() << "regist caName" << ca_name << "caPwd" << ca_pwd;
   bool ret = OperateDB::GetInstance().handleRegist(ca_name, ca_pwd);
   qDebug() << "regist ret" << ret;
   if (ret) {
     QDir dir;
-    bool res = dir.mkdir(QString("%1/%2").arg(Server::GetInstance().str_root_path_).arg(ca_name));
+    bool res = dir.mkpath(QString("%1/%2").arg(Server::GetInstance().str_root_path_).arg(ca_name));
     qDebug() << "创建用户文件夹 res" << res;
   }
   Pdu* respdu = MakePdu();
@@ -30,11 +29,10 @@ Pdu *MsgHandler::Regist() {
 }
 
 Pdu *MsgHandler::Login(QString &str_login_name) {
-  char ca_name[32] = {'\0'};
+  char ca_name[33] = {'\0'};
   memcpy(ca_name, pdu_->data, 32);
-  char ca_pwd[32] = {'\0'};
+  char ca_pwd[33] = {'\0'};
   memcpy(ca_pwd, pdu_->data+32, 32);
-  qDebug() << "login caName" << ca_name << "caPwd" << ca_pwd;
   bool ret = OperateDB::GetInstance().handleLogin(ca_name, ca_pwd);
   qDebug() << "login ret" << ret;
   if (ret) {
@@ -47,7 +45,7 @@ Pdu *MsgHandler::Login(QString &str_login_name) {
 }
 
 Pdu *MsgHandler::FindUser() {
-  char ca_name[32] = {'\0'};
+  char ca_name[33] = {'\0'};
   memcpy(ca_name, pdu_->data, 32);
   qDebug() << "find user caName" << ca_name;
   int ret = OperateDB::GetInstance().handleFindUser(ca_name);
@@ -159,7 +157,9 @@ Pdu *MsgHandler::FlushFile() {
     } else {
       file_info->file_type = 1;
     }
-    memcpy(file_info->name, file_info_list[i].fileName().toStdString().c_str(), 32);
+    memset(file_info->name, 0, sizeof(file_info->name));
+    QByteArray file_name = file_info_list[i].fileName().toUtf8();
+    memcpy(file_info->name, file_name.constData(), qMin(31, file_name.size()));
     qDebug() << "pFileInfo->name" << file_info->name;
   }
   return respdu;

@@ -34,6 +34,11 @@ class Client : public QWidget {
   QString str_login_name_;      // 当前登录用户名。
   ResHandler* prh_;             // 响应处理器，HandleMsg 将 PDU 注入后调用其各 UI 更新方法。
   QByteArray buffer_;           // 接收缓冲区，用于拼接粘包数据并逐个拆出完整 PDU。
+  bool logged_in_ = false; // 只在登录成功响应后设true；断线清除并显示登录页，TCP连通不等于认证。
+
+  // 已连接时发送认证帧；未连接时临时保留一次请求并重连，在ShowConnect中发出。
+  // 接管PDU所有权，调用方不得再次free；不是上传自动重连，也不持久化密码。
+  void ConnectAndSendAuth(Pdu* pdu);
 
  public slots:
   void ShowConnect();            // 连接成功时的提示槽函数。
@@ -46,6 +51,7 @@ class Client : public QWidget {
 
  private:
   Ui::Client* ui_;
+  QByteArray pending_auth_; // 仅内存中的待发认证帧；连接成功发送后清零/清空，出错或断线时清空。
   Client(QWidget* parent = nullptr);
   Client(const Client& instance) = delete;
   Client& operator=(const Client&) = delete;

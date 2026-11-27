@@ -29,3 +29,21 @@ object_script.*
 .vscode/
 *.suo
 *.user
+
+# 本机构建与 Qt Creator 缓存
+build/
+.qtc_clangd/
+.qtcreator/
+compile_commands.json
+*.qtcreator-settings-backup-*.xml
+
+# 运行数据与上传任务（不进入源码仓库）
+filesys/
+*.transfer-store/
+*.part
+
+# 本地协作规范、任务记录与内部交付材料
+/AGENTS.md
+/agent.md
+/TASK.md
+/docs/

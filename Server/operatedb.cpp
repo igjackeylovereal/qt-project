@@ -49,7 +49,6 @@ bool OperateDB::handleRegist(const char *caName, const char *caPwd) {
 
   // 第二步：插入新用户记录。
   sql = QString("insert into user_info(name, pwd) values('%1', '%2')").arg(caName).arg(caPwd);
-  qDebug() << "插入一条用户记录 sql" << sql;
   return q.exec(sql);
 }
 
@@ -62,7 +61,6 @@ bool OperateDB::handleLogin(const char *caName, const char *caPwd) {
 
   // 第一步：验证用户名密码是否匹配。
   QString sql = QString("select * from user_info where name='%1' and pwd='%2'").arg(caName).arg(caPwd);
-  qDebug() << "查找用户名和密码是否存在 sql" << sql;
   QSqlQuery q;
   if (!q.exec(sql) || !q.next()) {
     return false;  // 查询失败或用户名/密码不匹配。

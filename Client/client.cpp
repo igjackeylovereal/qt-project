@@ -1,5 +1,6 @@
 #include "client.h"
 #include "index.h"
+#include "file.h"
 #include "protocol.h"
 #include "ui_client.h"
 
@@ -13,11 +14,23 @@ Client::Client(QWidget* parent)
     : QWidget(parent)
     , ui_(new Ui::Client) {
   ui_->setupUi(this);
+  socket_.setReadBufferSize(2 * 1024 * 1024);
   prh_ = new ResHandler;
   LoadConfig();
   socket_.connectToHost(QHostAddress(str_ip_), us_port_);
   connect(&socket_, &QTcpSocket::connected, this, &Client::ShowConnect);
   connect(&socket_, &QTcpSocket::readyRead, this, &Client::RecvMsg);
+  connect(&socket_, &QTcpSocket::disconnected, this, [this] {
+    buffer_.clear(); pending_auth_.clear();
+    if (logged_in_) { logged_in_ = false; Index::GetInstance().hide(); show(); }
+  });
+  connect(&socket_, QOverload<QAbstractSocket::SocketError>::of(&QTcpSocket::error), this,
+    [this](QAbstractSocket::SocketError) {
+      if (!pending_auth_.isEmpty()) {
+        pending_auth_.clear();
+        QMessageBox::warning(this, QStringLiteral("连接失败"), socket_.errorString());
+      }
+    });
 }
 
 Client::~Client() {
@@ -35,7 +48,8 @@ void Client::LoadConfig() {
 
   QByteArray ba_data = file.readAll();
   QString str_data = QString(ba_data);
-  QStringList str_list = str_data.split("\r\n");
+  QStringList str_list = str_data.replace("\r\n", "\n").split('\n');
+  if (str_list.size() < 3) qFatal("Invalid connect.config");
   str_ip_ = str_list[0];
   us_port_ = str_list[1].toUShort();
   str_root_path_ = str_list[2];
@@ -54,11 +68,6 @@ Client& Client::GetInstance() {
 // 实现：将 PDU 按 total_len 写入 socket，写入后释放堆内存。
 void Client::SendMsg(Pdu* pdu) {
   socket_.write(reinterpret_cast<char*>(pdu), pdu->total_len);
-  qDebug() << "send msg pdu->total_len" << pdu->total_len
-           << "pdu->msg_len" << pdu->msg_len
-           << "pdu->type" << pdu->type
-           << "pdu->data" << pdu->data
-           << "pdu->data+32" << pdu->data + 32;
   free(pdu);                               // 各业务函数通过 MakePdu 在堆上分配，此处负责释放。
   pdu = nullptr;                           // 防御性置空，防止函数后续扩展时意外复用已释放指针。
 }
@@ -77,15 +86,16 @@ void Client::SendMsg(Pdu* pdu) {
 
 // 实现：将响应 PDU 注入 ResHandler，按 type 走 switch-case 路由到各 UI 更新方法。
 void Client::HandleMsg(Pdu* pdu) {
-  qDebug() << "HandleMsg pdu->total_len" << pdu->total_len
-           << "pdu->msg_len" << pdu->msg_len
-           << "pdu->type" << pdu->type
-           << "pdu->data" << pdu->data
-           << "pdu->data+32" << pdu->data + 32
-           << "pdu->msg" << pdu->msg;
 
   prh_->pdu_ = pdu;                        // 注入响应 PDU，各 UI 更新方法从中读取 data/msg 字段。
   switch (pdu->type) {
+    case kFastUploadPrepareReply:
+    case kFastUploadChunkReply:
+    case kFastUploadFinishReply:
+    case kFastUploadReleaseReply:
+    case kFastUploadCancelReply:
+      Index::GetInstance().GetFile()->HandleUploadResponse(pdu);
+      break;
     case kRegistRespond: {
       prh_->Regist();
       break;
@@ -162,19 +172,38 @@ void Client::RecvMsg() {
   QByteArray data = socket_.readAll();           // 从 socket 一次性读出当前所有到达的字节。
   buffer_.append(data);                          // 追加到成员缓冲区，应对粘包场景。
 
-  while (buffer_.size() >= int(sizeof(Pdu))) {   // 至少连 PDU 头部 12 字节都不够则退出。
-    Pdu* pdu = reinterpret_cast<Pdu*>(buffer_.data()); // 将缓冲区首地址强转为 Pdu 结构进行解析。
-    if (buffer_.size() < int(pdu->total_len)) {  // 半包判断：数据还未收全，等下次 RecvMsg。
-      break;
+  while (buffer_.size() >= int(sizeof(Pdu))) {
+    uint total = 0, payload = 0;
+    memcpy(&total, buffer_.constData(), sizeof(uint));
+    memcpy(&payload, buffer_.constData() + sizeof(uint), sizeof(uint));
+    if (total < sizeof(Pdu) || total > 1024 * 1024 || payload != total - sizeof(Pdu)) {
+      buffer_.clear(); socket_.abort(); return;
     }
-    HandleMsg(pdu);                              // 分发到 UI 更新逻辑。
-    buffer_.remove(0, pdu->total_len);           // 从缓冲区头部移除本条已处理完的 PDU。
+    if (buffer_.size() < int(total)) break;
+    QByteArray frame = buffer_.left(total);
+    buffer_.remove(0, total);
+    Pdu* pdu = reinterpret_cast<Pdu*>(frame.data());
+    HandleMsg(pdu);
+
   }
 }
 
 // 实现：连接成功后的调试输出，可用于后续状态栏更新或重连逻辑扩展。
 void Client::ShowConnect() {
   qDebug() << "连接成功";
+  if (!pending_auth_.isEmpty()) {
+    socket_.write(pending_auth_);
+    pending_auth_.fill('\0'); pending_auth_.clear();
+  }
+}
+
+void Client::ConnectAndSendAuth(Pdu* pdu) {
+  if (socket_.state() == QAbstractSocket::ConnectedState) { SendMsg(pdu); return; }
+  if (!pending_auth_.isEmpty()) { free(pdu); return; }
+  pending_auth_ = QByteArray(reinterpret_cast<char*>(pdu), pdu->total_len);
+  free(pdu);
+  buffer_.clear();
+  if (socket_.state() == QAbstractSocket::UnconnectedState) socket_.connectToHost(str_ip_, us_port_);
 }
 
 // 实现：校验输入合法性，组装注册 PDU（用户名+密码填入 data[64]），发送。
@@ -189,10 +218,10 @@ void Client::on_regist_PB_clicked() {
   }
 
   Pdu* pdu = MakePdu();                                      // 创建空 PDU（msg_len = 0）。
-  memcpy(pdu->data, str_name.toStdString().c_str(), 32);     // 用户名写入 data[0~31]。
-  memcpy(pdu->data + 32, str_pwd.toStdString().c_str(), 32); // 密码写入 data[32~63]。
+  memcpy(pdu->data, str_name.toUtf8().constData(), qMin(32, str_name.toUtf8().size()));     // 用户名写入 data[0~31]。
+  memcpy(pdu->data + 32, str_pwd.toUtf8().constData(), qMin(32, str_pwd.toUtf8().size())); // 密码写入 data[32~63]。
   pdu->type = kRegistRequest;
-  SendMsg(pdu);
+  ConnectAndSendAuth(pdu);
 }
 
 // 实现：校验输入合法性，保存登录用户名，组装登录 PDU 并发送。
@@ -208,8 +237,8 @@ void Client::on_login_PB_clicked() {
 
   str_login_name_ = str_name;                                // 保存登录名，供后续界面使用。
   Pdu* pdu = MakePdu();
-  memcpy(pdu->data, str_name.toStdString().c_str(), 32);
-  memcpy(pdu->data + 32, str_pwd.toStdString().c_str(), 32);
+  memcpy(pdu->data, str_name.toUtf8().constData(), qMin(32, str_name.toUtf8().size()));
+  memcpy(pdu->data + 32, str_pwd.toUtf8().constData(), qMin(32, str_pwd.toUtf8().size()));
   pdu->type = kLoginRequest;
-  SendMsg(pdu);
+  ConnectAndSendAuth(pdu);
 }

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version='1.0' encoding='UTF-8'?>
 <ui version="4.0">
  <class>OnlineUser</class>
  <widget class="QWidget" name="OnlineUser">
@@ -6,19 +6,66 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>294</width>
-    <height>361</height>
+    <width>360</width>
+    <height>480</height>
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Form</string>
+   <string>在线用户</string>
+  </property>
+  <property name="minimumSize">
+   <size>
+    <width>320</width>
+    <height>360</height>
+   </size>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
+   <property name="leftMargin">
+    <number>20</number>
+   </property>
+   <property name="topMargin">
+    <number>20</number>
+   </property>
+   <property name="rightMargin">
+    <number>20</number>
+   </property>
+   <property name="bottomMargin">
+    <number>20</number>
+   </property>
+   <property name="spacing">
+    <number>14</number>
+   </property>
    <item>
-    <widget class="QListWidget" name="listWidget"/>
+    <widget class="QLabel" name="onlineTitle">
+     <property name="text">
+      <string>在线用户</string>
+     </property>
+     <property name="accessibleDescription">
+      <string>title</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="onlineHint">
+     <property name="text">
+      <string>双击用户，发送好友申请</string>
+     </property>
+     <property name="accessibleDescription">
+      <string>muted</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QListWidget" name="listWidget">
+     <property name="editTriggers">
+      <set>QAbstractItemView::NoEditTriggers</set>
+     </property>
+    </widget>
    </item>
   </layout>
  </widget>
- <resources/>
- <connections/>
+ <resources>
+  <include location="theme.qrc" />
+ </resources>
+ <connections />
 </ui>

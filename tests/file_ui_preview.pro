@@ -1,0 +1,12 @@
+QT += core gui widgets network concurrent
+CONFIG += console c++11
+CONFIG -= app_bundle
+TEMPLATE = app
+TARGET = file_ui_preview
+INCLUDEPATH += ../Client
+SOURCES += $$files(../Client/*.cpp)
+SOURCES -= ../Client/main.cpp
+SOURCES += file_ui_preview.cpp
+HEADERS += $$files(../Client/*.h)
+FORMS += $$files(../Client/*.ui)
+RESOURCES += ../Client/theme.qrc ../Client/config.qrc ../Client/icon.qrc

@@ -2,6 +2,7 @@
 #include "friend.h"
 #include "protocol.h"
 #include "ui_friend.h"
+#include "uistyle.h"
 
 #include <QInputDialog>
 #include <QMessageBox>
@@ -10,6 +11,39 @@ Friend::Friend(QWidget* parent)
     : QWidget(parent)
     , ui_(new Ui::Friend) {
   ui_->setupUi(this);
+  UiStyle::SetAvatarDelegate(ui_->listWidget);
+  // Presentation-only bindings; existing request and button slots are unchanged.
+  const auto updateProfile = [this]() {
+    const QListWidgetItem* item = ui_->listWidget->currentItem();
+    const bool selected = item != nullptr;
+    const QString name = selected ? item->text() : QStringLiteral("选择一位好友");
+    ui_->friendNameLabel->setText(ui_->friendNameLabel->fontMetrics().elidedText(
+        name, Qt::ElideRight, 240));
+    ui_->friendNameLabel->setToolTip(selected ? name : QString());
+    ui_->friendNameLabel->setTextFormat(Qt::PlainText);
+    ui_->friendAvatar->setText(selected ? name.left(1) : QStringLiteral("友"));
+    ui_->friendSubtitle->setText(selected ? QStringLiteral("局域网好友")
+                                        : QStringLiteral("从左侧列表选择好友"));
+    ui_->chat_PB->setEnabled(selected);
+    ui_->del_PB->setEnabled(selected);
+  };
+  connect(ui_->listWidget, &QListWidget::currentItemChanged, this,
+          [updateProfile](QListWidgetItem*, QListWidgetItem*) { updateProfile(); });
+  const auto filterFriends = [this]() {
+    const QString query = ui_->search_LE->text().trimmed();
+    for (int i = 0; i < ui_->listWidget->count(); ++i) {
+      QListWidgetItem* item = ui_->listWidget->item(i);
+      item->setHidden(!item->text().contains(query, Qt::CaseInsensitive));
+    }
+    if (ui_->listWidget->currentItem() && ui_->listWidget->currentItem()->isHidden()) {
+      ui_->listWidget->setCurrentItem(nullptr);
+    }
+  };
+  connect(ui_->search_LE, &QLineEdit::textChanged, this,
+          [filterFriends](const QString&) { filterFriends(); });
+  connect(ui_->listWidget->model(), &QAbstractItemModel::rowsInserted, this,
+          [filterFriends](const QModelIndex&, int, int) { filterFriends(); });
+  updateProfile();
   online_user_ = new OnlineUser;
   chat_ = new Chat;
   FlushFriend();

@@ -1,10 +1,15 @@
 #include "index.h"
 #include "ui_index.h"
+#include "client.h"
 
 Index::Index(QWidget* parent)
     : QWidget(parent)
     , ui_(new Ui::Index) {
   ui_->setupUi(this);
+  const QString name = Client::GetInstance().str_login_name_;
+  ui_->accountLabel->setText(name);
+  ui_->selfAvatar->setText(name.isEmpty() ? QStringLiteral("聊") : name.left(1));
+  ui_->selfAvatar->setToolTip(name);
 } 
 
 Index::~Index() {
