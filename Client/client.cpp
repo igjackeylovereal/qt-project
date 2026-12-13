@@ -24,7 +24,12 @@ Client::Client(QWidget* parent)
     buffer_.clear(); pending_auth_.clear();
     if (logged_in_) { logged_in_ = false; Index::GetInstance().hide(); show(); }
   });
+  // Qt 5.15 起将错误信号更名；保留 Qt 5.14 工具链的构建兼容性。
+#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
+  connect(&socket_, &QAbstractSocket::errorOccurred, this,
+#else
   connect(&socket_, QOverload<QAbstractSocket::SocketError>::of(&QTcpSocket::error), this,
+#endif
     [this](QAbstractSocket::SocketError) {
       if (!pending_auth_.isEmpty()) {
         pending_auth_.clear();
@@ -184,7 +189,7 @@ void Client::RecvMsg() {
     buffer_.remove(0, total);
     Pdu* pdu = reinterpret_cast<Pdu*>(frame.data());
     HandleMsg(pdu);
-
+    
   }
 }
 

@@ -209,3 +209,9 @@ handleMsg()           → switch(uiType) → MsgHandler::xxx()
 
 
 
+
+## 构建与测试入口
+
+- 两端构建：[build-fast-upload.ps1](build-fast-upload.ps1)。
+- 四组核心与 TCP 测试：[test-upload.ps1](test-upload.ps1)。
+- 中文路径需要映射时：[Map-QtWorkspace.ps1](Map-QtWorkspace.ps1)。

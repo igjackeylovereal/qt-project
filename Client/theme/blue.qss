@@ -80,3 +80,15 @@ QScrollBar::handle:vertical:hover { background: #aab7ca; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
 QToolTip { background: #ffffff; color: #252b36; border: 1px solid #dce3ed; padding: 5px; }
+QInputDialog {
+    background-color: #ffffff;
+    color: #252b36;
+}
+
+QInputDialog QLabel {
+    color: #252b36;
+}
+
+QMessageBox QLabel {
+    color: #ffffff;
+}

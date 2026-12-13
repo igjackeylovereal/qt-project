@@ -4,6 +4,17 @@ debug/
 release/
 *.o
 *.obj
+*.a
+*.lib
+*.dll
+*.pdb
+*.ilk
+*.idb
+*.pch
+*.ipch
+*.exp
+*.res
+*.tlog
 moc_*.cpp
 moc_*.o
 ui_*.h
@@ -19,7 +30,18 @@ Makefile
 Makefile.Debug
 Makefile.Release
 .qmake.stash
+.qmake.cache
 object_script.*
+
+# CMake 构建目录与自动生成文件（保留 CMakeLists.txt 和源码 .cmake）
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+build.ninja
+.ninja_deps
+.ninja_log
 
 # 可执行文件
 *.exe
@@ -41,9 +63,15 @@ compile_commands.json
 filesys/
 *.transfer-store/
 *.part
+*.dmp
+*.log
 
 # 本地协作规范、任务记录与内部交付材料
 /AGENTS.md
 /agent.md
+/ARCHITECTURE.md
 /TASK.md
 /docs/
+/linshi/
+/snapshots/
+*.zip
