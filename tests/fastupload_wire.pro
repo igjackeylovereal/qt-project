@@ -11,3 +11,5 @@ HEADERS += ../Client/uploader.h ../Server/mytcpsocket.h ../Server/operatedb.h \
     ../Server/mytcpserver.h ../Server/server.h ../Server/clienttask.h
 
 SOURCES += ../Server/uploadcheckpoint.cpp
+
+SOURCES += ../Server/callrouter.cpp

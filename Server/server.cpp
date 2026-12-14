@@ -1,5 +1,6 @@
 #include "mytcpserver.h"
 #include "server.h"
+#include "../common/callconfig.h"
 
 #include <QFile>
 #include <QDebug>
@@ -39,6 +40,9 @@ void Server::LoadConfig() {
     str_ip_ = str_list[0].trimmed();
     us_port_ = str_list[1].trimmed().toUShort();
     str_root_path_ = str_list[2].trimmed();
+    const auto network = LoadCallConfig().value("network").toObject();
+    str_ip_ = network.value("listenHost").toString(str_ip_).trimmed();
+    us_port_ = CallConfigPort(network, "listenPort", us_port_);
     qDebug() << "ip" << str_ip_ << "port" << us_port_
              << "strRootPath" << str_root_path_;
 

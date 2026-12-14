@@ -47,3 +47,6 @@ HEADERS += fastupload.h
 
 SOURCES += uploadcheckpoint.cpp
 HEADERS += uploadcheckpoint.h
+SOURCES += callrouter.cpp
+HEADERS += callrouter.h
+HEADERS += ../common/callconfig.h

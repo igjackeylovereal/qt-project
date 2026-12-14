@@ -1,6 +1,8 @@
 #include "clienttask.h"
 #include "mytcpserver.h"
 #include "mytcpsocket.h"
+#include "operatedb.h"
+#include <QJsonDocument>
 
 // 实现：C++11 函数局部静态变量保证线程安全的懒汉单例。
 MyTcpServer& MyTcpServer::GetInstance() {
@@ -20,6 +22,7 @@ void MyTcpServer::incomingConnection(qintptr handle) {
 
 // 实现：先移除列表元素，再调用 deleteLater 让 Qt 在事件循环安全时机释放对象。
 void MyTcpServer::RemoveSocket(MyTcpSocket* my_socket) {
+  calls_.Offline(my_socket->str_login_name_);
   tcp_socket_list_.removeOne(my_socket);                  // 从在线列表中移除。
   my_socket->deleteLater();                               // 标记延迟删除，Qt 事件循环安全时机释放。
   my_socket = nullptr;                                    // 防御性置空，防止意外复用。
@@ -42,5 +45,23 @@ void MyTcpServer::Resend(char* target_name, Pdu* pdu) {
 
 // 实现：限制线程池最大并发数为 8，避免过多并发连接耗尽系统资源。
 MyTcpServer::MyTcpServer() {
+  calls_.online = [this](const QString& name) {
+    for (auto socket : tcp_socket_list_)
+      if (socket->str_login_name_ == name && socket->state() == QAbstractSocket::ConnectedState) return true;
+    return false;
+  };
+  calls_.friends = [](const QString& a, const QString& b) { return OperateDB::GetInstance().AreFriends(a, b); };
+  calls_.send = [this](const QString& name, const QJsonObject& event) {
+    const auto bytes = QJsonDocument(event).toJson(QJsonDocument::Compact);
+    for (auto socket : tcp_socket_list_) {
+      if (socket->str_login_name_ != name || socket->state() != QAbstractSocket::ConnectedState) continue;
+      if (socket->bytesToWrite() > 2 * 1024 * 1024) { socket->abort(); return; }
+      auto pdu = MakePdu(uint(bytes.size()));
+      pdu->type = kCallSignal;
+      memcpy(pdu->msg, bytes.constData(), size_t(bytes.size()));
+      socket->SendMsg(pdu);
+      return;
+    }
+  };
   thread_pool_.setMaxThreadCount(8);
 }

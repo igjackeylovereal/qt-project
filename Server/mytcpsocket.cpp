@@ -65,6 +65,9 @@ Pdu* MyTcpSocket::HandleMsg(Pdu* pdu) {
     }
   }
   switch (pdu->type) {
+  case kCallSignal:
+    MyTcpServer::GetInstance().calls_.Handle(str_login_name_, QByteArray(pdu->msg, int(pdu->msg_len)));
+    return nullptr;
   case kFastUploadPrepare:
   case kFastUploadChunk:
   case kFastUploadFinish:

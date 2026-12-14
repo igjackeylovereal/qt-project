@@ -54,6 +54,8 @@ enum MessageType {
   kFastUploadReleaseReply,
   kFastUploadCancel,
   kFastUploadCancelReply,
+  // Version 1 JSON call signaling; old message values remain unchanged.
+  kCallSignal = 200,
   kMax = 99999,
 };
 

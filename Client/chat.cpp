@@ -2,11 +2,23 @@
 #include "client.h"
 #include "protocol.h"
 #include "ui_chat.h"
+#include "callcontroller.h"
+#include <QPushButton>
 
 Chat::Chat(QWidget* parent)
     : QWidget(parent)
     , ui_(new Ui::Chat) {
   ui_->setupUi(this);
+  auto voice = new QPushButton(QStringLiteral("语音通话"), this);
+  auto video = new QPushButton(QStringLiteral("视频通话"), this);
+  voice->setEnabled(CallEngine::Available()); video->setEnabled(CallEngine::Available());
+  if (!CallEngine::Available()) {
+    voice->setToolTip(QStringLiteral("需要启用 WebRTC 的 Qt 6 Release 客户端"));
+    video->setToolTip(voice->toolTip());
+  }
+  ui_->chatHeaderLayout->addWidget(voice); ui_->chatHeaderLayout->addWidget(video);
+  connect(voice, &QPushButton::clicked, this, [this] { CallController::Get().Start(str_chat_name_, false); });
+  connect(video, &QPushButton::clicked, this, [this] { CallController::Get().Start(str_chat_name_, true); });
 }
 
 Chat::~Chat() {

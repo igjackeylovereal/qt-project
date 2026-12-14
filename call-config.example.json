@@ -1,0 +1,9 @@
+{
+  "network": {
+    "serverHost": "127.0.0.1",
+    "serverPort": 8888,
+    "listenHost": "127.0.0.1",
+    "listenPort": 8888
+  },
+  "iceServers": []
+}

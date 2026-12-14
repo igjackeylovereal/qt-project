@@ -32,6 +32,8 @@ SOURCES += \
     protocol.cpp \
     reshandler.cpp \
     uploader.cpp
+SOURCES += callengine.cpp callcontroller.cpp
+HEADERS += callengine.h callcontroller.h ../common/callconfig.h
 
 HEADERS += \
     uistyle.h \

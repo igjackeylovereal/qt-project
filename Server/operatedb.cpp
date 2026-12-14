@@ -200,6 +200,16 @@ QStringList OperateDB::handleFlushFriend(const char *caCurName) {
   return res;
 }
 
+bool OperateDB::AreFriends(const QString& a, const QString& b) {
+  QSqlQuery query(db_);
+  query.prepare("SELECT 1 FROM friend f JOIN user_info a ON f.user_id=a.id "
+                "JOIN user_info b ON f.friend_id=b.id WHERE "
+                "(a.name=? AND b.name=?) OR (a.name=? AND b.name=?)");
+  query.addBindValue(a); query.addBindValue(b);
+  query.addBindValue(b); query.addBindValue(a);
+  return query.exec() && query.next();
+}
+
 // 删除好友关系：从 friend 表中删除双方的关联记录。
 // 无论 user_id / friend_id 的存储方向，一并清除。
 bool OperateDB::handleDelFriend(const char *caCurName, const char *caTarName) {

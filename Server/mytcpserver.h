@@ -2,6 +2,7 @@
 #define MYTCPSERVER_H
 
 #include "mytcpsocket.h"
+#include "callrouter.h"
 
 #include <QObject>
 #include <QTcpServer>
@@ -19,6 +20,7 @@ public:
 
   void RemoveSocket(MyTcpSocket* my_socket);           // 从在线列表中移除指定连接并延迟删除。
   void Resend(char* target_name, Pdu* pdu);            // 遍历在线连接，按用户名匹配转发 PDU。
+  CallRouter calls_;
 
   QThreadPool thread_pool_;                            // 线程池，每个连接占用一个线程处理收发。
 

@@ -75,3 +75,6 @@ filesys/
 /linshi/
 /snapshots/
 *.zip
+
+# Local call deployment settings may contain TURN credentials
+call-config.json

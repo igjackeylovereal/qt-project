@@ -19,6 +19,7 @@ class OperateDB : public QObject {
   bool handleAddFriendAgree(const char* caCurName, const char* caTarName);
   QStringList handleFlushFriend(const char* caCurName);
   bool handleDelFriend(const char* caCurName, const char* caTarName);
+  bool AreFriends(const QString& a, const QString& b);
 
  private:
   explicit OperateDB(QObject *parent = nullptr);

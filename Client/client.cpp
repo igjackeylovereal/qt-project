@@ -3,6 +3,8 @@
 #include "file.h"
 #include "protocol.h"
 #include "ui_client.h"
+#include "callcontroller.h"
+#include "../common/callconfig.h"
 
 #include <QDebug>
 #include <QFile>
@@ -17,10 +19,11 @@ Client::Client(QWidget* parent)
   socket_.setReadBufferSize(2 * 1024 * 1024);
   prh_ = new ResHandler;
   LoadConfig();
-  socket_.connectToHost(QHostAddress(str_ip_), us_port_);
+  socket_.connectToHost(str_ip_, us_port_);
   connect(&socket_, &QTcpSocket::connected, this, &Client::ShowConnect);
   connect(&socket_, &QTcpSocket::readyRead, this, &Client::RecvMsg);
   connect(&socket_, &QTcpSocket::disconnected, this, [this] {
+    CallController::Get().Offline();
     buffer_.clear(); pending_auth_.clear();
     if (logged_in_) { logged_in_ = false; Index::GetInstance().hide(); show(); }
   });
@@ -58,6 +61,9 @@ void Client::LoadConfig() {
   str_ip_ = str_list[0];
   us_port_ = str_list[1].toUShort();
   str_root_path_ = str_list[2];
+  const auto network = LoadCallConfig().value("network").toObject();
+  str_ip_ = network.value("serverHost").toString(str_ip_).trimmed();
+  us_port_ = CallConfigPort(network, "serverPort", us_port_);
   qDebug() << "ip" << str_ip_ << "port" << us_port_
            << "strRootPath" << str_root_path_;
 
@@ -94,6 +100,9 @@ void Client::HandleMsg(Pdu* pdu) {
 
   prh_->pdu_ = pdu;                        // 注入响应 PDU，各 UI 更新方法从中读取 data/msg 字段。
   switch (pdu->type) {
+    case kCallSignal:
+      if (pdu->msg_len <= 96 * 1024) CallController::Get().Handle(QJsonDocument::fromJson(QByteArray(pdu->msg, int(pdu->msg_len))).object());
+      break;
     case kFastUploadPrepareReply:
     case kFastUploadChunkReply:
     case kFastUploadFinishReply:

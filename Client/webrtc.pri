@@ -11,6 +11,7 @@ isEmpty(WEBRTC_PACKAGE): error("Set WEBRTC_PACKAGE to the prepared native SDK di
 !exists($$WEBRTC_PACKAGE/qt_project_webrtc_build_config.h): error("The matching WebRTC build header is missing.")
 
 include($$WEBRTC_PACKAGE/webrtc-release.pri)
+LIBS += ws2_32.lib
 INCLUDEPATH += $$WEBRTC_PACKAGE
 CONFIG -= c++11 c++14 c++17
 CONFIG += c++20
