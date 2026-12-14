@@ -215,3 +215,25 @@ handleMsg()           → switch(uiType) → MsgHandler::xxx()
 - 两端构建：[build-fast-upload.ps1](build-fast-upload.ps1)。
 - 四组核心与 TCP 测试：[test-upload.ps1](test-upload.ps1)。
 - 中文路径需要映射时：[Map-QtWorkspace.ps1](Map-QtWorkspace.ps1)。
+
+## 可选 WebRTC 依赖验证
+
+默认构建无需 WebRTC。可选诊断入口面向 Qt 6.10.3 MSVC2022 x64 **Release**，使用 C++20、MSVC STL 和 `/MD`；当前不包含呼叫信令或音视频通话界面。
+
+依赖需单独准备在源码仓库之外：WebRTC 固定提交为 `2ee3d0ca17c93bc2e8519efb6cb27625cf3efefd`，其配套 depot_tools 固定为 `8efa575d754b8703d99b0f827528e45aeaa167aa`。先同步该提交的 DEPS 并完成官方构建准备，将源码放在 `<依赖根目录>/checkout/src`、depot_tools 放在 `<依赖根目录>/depot_tools`；VS 2022 需有 x64 C++ 与 MFC/ATL，SDK 使用 10.0.26100.4654。随后在源码仓库执行：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\prepare-webrtc-sdk.ps1 -DependencyRoot D:\webrtc-m144
+```
+
+[SDK 构建脚本](prepare-webrtc-sdk.ps1)核验固定提交、保留 CRT 配置备份并应用 `/MD` 调整，自动补齐聚合目标中的 builtin 视频编码/解码工厂依赖，构建 Release 静态库，再导出本地 `package` 中的库、Qt 配置、版本及哈希记录和许可证。包内配置仍引用同版源码及生成头文件目录，使用期间需保留依赖树，不能只复制 webrtc.lib 或把该目录当成可独立分发的 SDK。脚本保留根 BUILD.gn 修改前备份及差异，并在版本清单记录该补丁的哈希；重复执行不会重复添加依赖。仅导出模式（-PackageOnly）发现依赖缺失时会要求先构建。依赖树、package 和构建产物不提交到本仓库。
+
+在已初始化 VS x64 工具链、Qt 与 depot_tools 的终端，新建独立构建目录后执行（将 SDK 路径替换为实际位置）：
+
+```text
+qmake ../Client/Client.pro -spec win32-msvc CONFIG-=debug CONFIG+=release CONFIG+=webrtc WEBRTC_PACKAGE=D:/webrtc-m144/package
+nmake
+Client.exe --webrtc-check
+```
+
+诊断在原客户端内执行三轮引擎/连接对象创建与释放，并输出设备数量，不登录账号、不交换信令、不采集音视频。摄像头数量为 `-1` 表示枚举不可用，不等同于零台设备。退出码 0 表示诊断通过，1 表示诊断失败，2 表示运行的是未启用 WebRTC 的客户端。设备枚举通过不代表媒体通话通过；Debug 不得链接此 Release 包。
