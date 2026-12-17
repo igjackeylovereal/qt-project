@@ -216,9 +216,9 @@ handleMsg()           → switch(uiType) → MsgHandler::xxx()
 - 四组核心与 TCP 测试：[test-upload.ps1](test-upload.ps1)。
 - 中文路径需要映射时：[Map-QtWorkspace.ps1](Map-QtWorkspace.ps1)。
 
-## 可选 WebRTC 依赖验证
+## WebRTC 发布构建与自检
 
-默认构建无需 WebRTC。可选诊断入口面向 Qt 6.10.3 MSVC2022 x64 **Release**，使用 C++20、MSVC STL 和 `/MD`；当前不包含呼叫信令或音视频通话界面。
+Windows Qt 6 MSVC x64 **Release** 客户端默认启用 WebRTC，使用 C++20、MSVC STL 和 `/MD`。项目验证使用 Qt 6.10.3 和 MSVC2022。Qt 5、非 MSVC 或 Debug 的默认构建无需此 SDK。若要用受支持的 Release Kit 构建普通客户端，可传 `CONFIG+=no_webrtc`。
 
 依赖需单独准备在源码仓库之外：WebRTC 固定提交为 `2ee3d0ca17c93bc2e8519efb6cb27625cf3efefd`，其配套 depot_tools 固定为 `8efa575d754b8703d99b0f827528e45aeaa167aa`。先同步该提交的 DEPS 并完成官方构建准备，将源码放在 `<依赖根目录>/checkout/src`、depot_tools 放在 `<依赖根目录>/depot_tools`；VS 2022 需有 x64 C++ 与 MFC/ATL，SDK 使用 10.0.26100.4654。随后在源码仓库执行：
 
@@ -228,10 +228,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\prepare-webrtc-sdk.ps1 -De
 
 [SDK 构建脚本](prepare-webrtc-sdk.ps1)核验固定提交、保留 CRT 配置备份并应用 `/MD` 调整，自动补齐聚合目标中的 builtin 视频编码/解码工厂依赖，构建 Release 静态库，再导出本地 `package` 中的库、Qt 配置、版本及哈希记录和许可证。包内配置仍引用同版源码及生成头文件目录，使用期间需保留依赖树，不能只复制 webrtc.lib 或把该目录当成可独立分发的 SDK。脚本保留根 BUILD.gn 修改前备份及差异，并在版本清单记录该补丁的哈希；重复执行不会重复添加依赖。仅导出模式（-PackageOnly）发现依赖缺失时会要求先构建。依赖树、package 和构建产物不提交到本仓库。
 
-在已初始化 VS x64 工具链、Qt 与 depot_tools 的终端，新建独立构建目录后执行（将 SDK 路径替换为实际位置）：
+SDK 默认从 `D:/webrtc-m144/package` 读取。安装在其他位置时，通过 qmake 的 `WEBRTC_PACKAGE` 参数或同名环境变量指定路径。在已初始化 VS x64 工具链、Qt 与 depot_tools 的终端，新建独立构建目录后执行：
 
 ```text
-qmake ../Client/Client.pro -spec win32-msvc CONFIG-=debug CONFIG+=release CONFIG+=webrtc WEBRTC_PACKAGE=D:/webrtc-m144/package
+qmake ../Client/Client.pro -spec win32-msvc CONFIG-=debug CONFIG+=release
 nmake
 Client.exe --webrtc-check
 ```
@@ -240,7 +240,7 @@ Client.exe --webrtc-check
 
 ## 一对一音视频通话雏形
 
-基于上述固定 WebRTC SDK，在好友聊天窗口提供“语音通话”和“视频通话”入口。默认未启用 WebRTC 的客户端保留原有功能，通话按钮禁用。两端需要同时升级：新增 PDU 类型 200 承载 version=1 的 JSON 信令，原消息类型和上传数据格式不变；旧服务端不支持通话，旧客户端不会响应来电。
+启用 WebRTC 的客户端正常启动后，好友聊天窗口提供“语音通话”和“视频通话”入口。普通构建保留原有功能，通话按钮禁用。两端需要同时升级：新增 PDU 类型 200 承载 version=1 的 JSON 信令，原消息类型和上传数据格式不变；旧服务端不支持通话，旧客户端不会响应来电。
 
 已接入：通话前选择麦克风、扬声器和摄像头，来电接听/拒绝，主叫取消，双方挂断，单通话忙线、离线和超时处理，麦克风静音，摄像头关闭/重开，以及本地/远端画面。摄像头不可用时继续协商音频和接收远端视频；语音模式不启动摄像头。服务端使用连接认证身份、参数化好友关系查询和会话参与者检查，不新增数据库表。
 
@@ -249,7 +249,7 @@ Client.exe --webrtc-check
 运行步骤：
 
 1. 用现有方式构建并运行更新后的 Server，保持原来的服务端工作目录和文件根。
-2. 在 Qt Creator 选择 Qt 6.10.3 MSVC2022 64bit Kit、Release，qmake 额外参数填写 `CONFIG+=webrtc WEBRTC_PACKAGE=D:/webrtc-m144/package`，重新运行 qmake 并构建 Client。准备好匹配的 Qt DLL 后运行。
+2. 在 Qt Creator 选择 Qt 6.10.3 MSVC2022 64bit Kit 和 Release。使用默认 SDK 路径时 qmake 额外参数留空，重新运行 qmake 并构建 Client。准备好匹配的 Qt DLL，直接启动生成的 `Client.exe`。
 3. 使用两个已有真实账号登录，确保双方已是好友；打开好友聊天窗口，选择语音或视频，选好设备后点击“发起呼叫”。对方可以在来电窗口选择设备后接听或拒绝。同机试用建议使用耳机，避免扬声器与麦克风反馈。
 
 部署配置：将 [call-config.example.json](call-config.example.json) 复制为可执行文件旁的 `call-config.json`，或通过环境变量 `QT_CHAT_CALL_CONFIG` 指定文件路径。客户端读取 `network.serverHost/serverPort`，服务端读取 `network.listenHost/listenPort`；未提供配置时继续使用原资源端点，文件根不由该配置改变。示例端口仅是示例，使用时让两端端口一致。支持客户端 DNS 主机名；服务端监听地址使用本机有效 IP。迁移时分别调整连接目标和监听地址。

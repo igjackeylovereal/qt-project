@@ -4,9 +4,15 @@ greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
 CONFIG += c++11 compile_commands
 
-# Optional native WebRTC dependency check. Normal Qt 5/6 builds stay independent.
-contains(CONFIG, webrtc) {
-    include(webrtc.pri)
+# Enable calls by default in the supported release configuration.
+!contains(CONFIG, no_webrtc) {
+    # Only use the selected configuration, including when qmake emits both Makefiles.
+    !build_pass:win32-msvc*:equals(QT_MAJOR_VERSION, 6):equals(QT_ARCH, x86_64):CONFIG(release, debug|release) {
+        CONFIG += webrtc
+    }
+    contains(CONFIG, webrtc) {
+        include(webrtc.pri)
+    }
 }
 
 # The following define makes your compiler emit warnings if you use

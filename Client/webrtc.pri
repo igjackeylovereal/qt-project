@@ -6,8 +6,8 @@ CONFIG -= debug_and_release debug_and_release_target
 CONFIG(debug, debug|release): error("Use Release with the /MD WebRTC package.")
 
 isEmpty(WEBRTC_PACKAGE): WEBRTC_PACKAGE = $$(WEBRTC_PACKAGE)
-isEmpty(WEBRTC_PACKAGE): error("Set WEBRTC_PACKAGE to the prepared native SDK directory.")
-!exists($$WEBRTC_PACKAGE/webrtc-release.pri): error("The WebRTC package configuration is missing.")
+isEmpty(WEBRTC_PACKAGE): WEBRTC_PACKAGE = D:/webrtc-m144/package
+!exists($$WEBRTC_PACKAGE/webrtc-release.pri): error("WebRTC SDK not found at $$WEBRTC_PACKAGE. Prepare the SDK, set WEBRTC_PACKAGE, or use CONFIG+=no_webrtc.")
 !exists($$WEBRTC_PACKAGE/qt_project_webrtc_build_config.h): error("The matching WebRTC build header is missing.")
 
 include($$WEBRTC_PACKAGE/webrtc-release.pri)
