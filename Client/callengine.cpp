@@ -65,7 +65,16 @@ class CameraSource : public webrtc::AdaptedVideoTrackSource,
   bool remote() const override { return false; }
   bool is_screencast() const override { return false; }
   std::optional<bool> needs_denoising() const override { return std::nullopt; }
-  void OnFrame(const webrtc::VideoFrame& frame) override { webrtc::AdaptedVideoTrackSource::OnFrame(frame); }
+  void OnFrame(const webrtc::VideoFrame& frame) override {
+    if (!portrait_) {
+      webrtc::AdaptedVideoTrackSource::OnFrame(frame);
+      return;
+    }
+    auto rotated = frame;
+    rotated.set_rotation(webrtc::VideoRotation((int(frame.rotation()) + 90) % 360));
+    webrtc::AdaptedVideoTrackSource::OnFrame(rotated);
+  }
+  void SetPortrait(bool portrait) { portrait_ = portrait; }
   bool Start(int index) {
     if (capture) return true;
     std::unique_ptr<webrtc::VideoCaptureModule::DeviceInfo> info(webrtc::VideoCaptureFactory::CreateDeviceInfo());
@@ -87,6 +96,7 @@ class CameraSource : public webrtc::AdaptedVideoTrackSource,
   }
   ~CameraSource() override { Stop(); }
  private:
+  std::atomic<bool> portrait_{false};
   webrtc::scoped_refptr<webrtc::VideoCaptureModule> capture;
 };
 class SetObserver : public webrtc::SetSessionDescriptionObserver {
@@ -334,12 +344,42 @@ void CallEngine::RestartIce() {
 }
 void CallEngine::Receive(const QJsonObject& event) { if (impl_) impl_->Receive(event); }
 void CallEngine::Mute(bool muted) { if (impl_ && impl_->audioTrack) impl_->audioTrack->set_enabled(!muted); }
-bool CallEngine::Camera(bool enabled) {
+bool CallEngine::Camera(int device) {
   if (!impl_ || !impl_->camera || !impl_->videoTrack) return false;
-  if (enabled && !impl_->worker->BlockingCall([this] { return impl_->camera->Start(impl_->options.camera); })) return false;
-  impl_->videoTrack->set_enabled(enabled);
-  if (!enabled) impl_->worker->BlockingCall([this] { impl_->camera->Stop(); });
-  return true;
+  if (device == impl_->options.camera && impl_->videoTrack->enabled()) return true;
+  const bool ok = impl_->worker->BlockingCall([this, device] {
+    impl_->camera->Stop();
+    return device < 0 || impl_->camera->Start(device);
+  });
+  impl_->options.camera = ok ? device : -1;
+  impl_->videoTrack->set_enabled(ok && device >= 0);
+  return ok;
+}
+void CallEngine::SetPortrait(bool portrait) { if (impl_ && impl_->camera) impl_->camera->SetPortrait(portrait); }
+int CallEngine::AudioVolume(bool microphone) const {
+  if (!impl_ || !impl_->audio) return -1;
+  return impl_->worker->BlockingCall([this, microphone] {
+    auto& audio = *impl_->audio;
+    uint32_t value = 0, maximum = 0;
+    const int status = microphone ? audio.MicrophoneVolume(&value) : audio.SpeakerVolume(&value);
+    const int limit = microphone ? audio.MaxMicrophoneVolume(&maximum) : audio.MaxSpeakerVolume(&maximum);
+    return status == 0 && limit == 0 && maximum ? int((100 * value + maximum / 2) / maximum) : -1;
+  });
+}
+bool CallEngine::SetAudioVolume(bool microphone, int percent) {
+  if (!impl_ || !impl_->audio) return false;
+  return impl_->worker->BlockingCall([this, microphone, percent] {
+    auto& audio = *impl_->audio;
+    uint32_t maximum = 0;
+    const int limit = microphone ? audio.MaxMicrophoneVolume(&maximum) : audio.MaxSpeakerVolume(&maximum);
+    if (limit != 0 || !maximum) return false;
+    const auto value = (maximum * qBound(0, percent, 100) + 50) / 100;
+    return (microphone ? audio.SetMicrophoneVolume(value) : audio.SetSpeakerVolume(value)) == 0;
+  });
+}
+bool CallEngine::SetSpeakerMuted(bool muted) {
+  return impl_ && impl_->audio &&
+      impl_->worker->BlockingCall([this, muted] { return impl_->audio->SetSpeakerMute(muted) == 0; });
 }
 QImage CallEngine::LocalFrame() { return impl_ ? impl_->localSink.Read() : QImage(); }
 QImage CallEngine::RemoteFrame() { return impl_ ? impl_->remoteSink.Read() : QImage(); }
@@ -409,7 +449,11 @@ void CallEngine::Offer() {}
 void CallEngine::RestartIce() {}
 void CallEngine::Receive(const QJsonObject&) {}
 void CallEngine::Mute(bool) {}
-bool CallEngine::Camera(bool) { return false; }
+bool CallEngine::Camera(int) { return false; }
+void CallEngine::SetPortrait(bool) {}
+int CallEngine::AudioVolume(bool) const { return -1; }
+bool CallEngine::SetAudioVolume(bool, int) { return false; }
+bool CallEngine::SetSpeakerMuted(bool) { return false; }
 QImage CallEngine::LocalFrame() { return {}; }
 QImage CallEngine::RemoteFrame() { return {}; }
 #endif
